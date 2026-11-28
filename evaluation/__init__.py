@@ -18,4 +18,7 @@ The harness (part 4c):
 - results.py: the results file; adjudication.py and adjudication.jsonl: decisions by hand;
 - runner.py: the cells, the waits, the cost; prices.py: the dated prices;
 - score.py: the figures of a results file; pins.py: the hashes checked and recorded.
+The live entry and the report (part 4d):
+- live.py: python -m evaluation run, behind its pins; report.py: docs/evaluation.md;
+- __main__.py: the command line (run, report, verify).
 """

@@ -1,6 +1,6 @@
 # Planning-to-Warehouse-to-LLM Pipeline
 
-**Phase 3: a question in words, on the command line, with your own key.**
+**Phase 4: the evaluation harness is built; the live run is next.**
 What exists: the sample workbook and its ledger extract, the extractor, the
 spreadsheet controls, reconcile and promotion, the metric registry, the
 governed layer that answers a structured question, and the question path:
@@ -59,6 +59,14 @@ It says whether the SQL and the result are the same. The question path, the
 checks and their limits, the audit and replay are in
 [docs/ask.md](docs/ask.md).
 
+## Evaluation
+
+The evaluation harness, the package `evaluation/`, measures the question
+path on a golden set of questions, against a baseline in which the model
+writes the SQL itself. Its method, and its results once the live run has
+been made and read, are in [docs/evaluation.md](docs/evaluation.md), which
+`python -m evaluation report` generates.
+
 ## What it will be
 
 A governed question-and-answer pipeline over planning data. A planning model built in a spreadsheet will be extracted, checked, landed in a warehouse, tied out against a second source, and then queried in plain English. The model will never write SQL and never calculate: it will turn a question into a structured query specification, and Python will validate that specification against finance-owned metric definitions, compile the query, run it under the user’s access role and return the figures with their provenance. The aim is to show that the path from a planning model to a language model can be governed.
@@ -66,7 +74,7 @@ A governed question-and-answer pipeline over planning data. A planning model bui
 ## Test suite
 
 <!-- test-count: written by tests/conftest.py after a full, passing run, from generated/test_counts.json; never typed -->
-The suite has **3117 tests**, counted by its last full, passing run (`generated/test_counts.json`).
+The suite has **3153 tests**, counted by its last full, passing run (`generated/test_counts.json`).
 <!-- /test-count -->
 
 The suite blocks every connection that leaves this machine, including during

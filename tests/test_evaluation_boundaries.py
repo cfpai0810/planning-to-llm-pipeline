@@ -5,8 +5,8 @@
 - evaluation uses src through its public names alone: no private name is imported or read.
 - src/model_call.py stays the one place a request is built and sent: the evaluation package's
   only call of a client's messages API is runner.Watched's, which passes model_call's
-  request to the client unchanged (tested in tests/test_runner.py), and no evaluation module
-  builds a client (the live entry of part 4d will, through one seam).
+  request to the client unchanged (tested in tests/test_runner.py), and only evaluation/live.py
+  builds a client, in client_for.
 - The harness imports no pandas, no openpyxl and not the oracle, and none of its modules
   imports the golden builder, which alone uses them; the poisoned fixture's builder uses the
   standard library alone. No evaluation module holds a model identifier, imports DuckDB or
@@ -53,7 +53,7 @@ def private_uses(source: str) -> list:
 class TestTheEvaluationBoundaries:
     def test_the_package_is_there(self):
         names = {p.name for p in EVALUATION}
-        assert {"golden_build.py", "baseline.py", "runner.py"} <= names
+        assert {"golden_build.py", "baseline.py", "runner.py", "live.py", "report.py"} <= names
 
     def test_no_page_and_no_src_module_imports_evaluation(self):
         found = [_rel(p) for folder in ("src", "streamlit_app")
@@ -75,9 +75,10 @@ class TestTheEvaluationBoundaries:
         assert {k: v for k, v in calls.items() if v} == {
             "evaluation/runner.py": ["self._client.messages.create"]}
 
-    def test_no_module_builds_a_client(self):
+    def test_only_live_builds_a_client(self):
         builds = {_rel(p): client_builds(p.read_text(encoding="utf-8")) for p in EVALUATION}
-        assert {k: v for k, v in builds.items() if v} == {}
+        assert {k: v for k, v in builds.items() if v} == {
+            "evaluation/live.py": ["anthropic.Anthropic"]}
 
     def test_the_harness_imports_no_pandas_and_not_the_builder(self):
         banned = ("pandas", "openpyxl", "tests.oracle", "evaluation.golden_build")

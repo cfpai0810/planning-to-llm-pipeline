@@ -16,6 +16,10 @@ stubs, names a widget the "KPI tile".
 
 Part 3e adds the question path's terms (question, refusal reason, narration, flag, run id,
 audit record and replay), each with the variants it retires, as proposals for the reviewer.
+
+Part 4d adds the evaluation's terms (golden set, golden answer, arm, silent wrong answer,
+baseline, adjudication and stable question), each with the variants it retires, as proposals
+for the reviewer, and reads the evaluation package and the poisoned fixture's builder too.
 """
 
 import io
@@ -35,8 +39,11 @@ TERMS = ("batch", "batch record", "break", "control", "check", "reconcile", "ack
          "metric", "registry", "specification", "validate", "compile", "guard", "role",
          "session", "template", "held", "coverage", "gap", "matched months", "closing value",
          "ratio of sums", "outcome", "provenance",
-         # Part 3e: the question path's terms, proposals for the reviewer.
-         "question", "refusal reason", "narration", "flag", "run id", "audit record", "replay")
+         # Part 3e: the question path's terms, approved on 28 November 2026.
+         "question", "refusal reason", "narration", "flag", "run id", "audit record", "replay",
+         # Part 4d: the evaluation's terms, proposals for the reviewer.
+         "golden set", "golden answer", "arm", "silent wrong answer", "baseline",
+         "adjudication", "stable question")
 
 # The retired variants: (the term to say instead, the variants as the glossary lists them, a
 # pattern that finds them in prose, and the places not read for them).
@@ -82,6 +89,20 @@ RETIRED = (
     ("audit record", ("audit entry", "audit row"), r"(?i)\baudit (entry|entries|rows?)\b", ()),
     ("replay", ("re-execution", "playback"),
      r"(?i)\bre-?execut(e|es|ed|ing|ion|ions)\b|\bplaybacks?\b", ()),
+    # Part 4d.
+    ("golden set", ("eval set", "benchmark suite"),
+     r"(?i)\beval sets?\b|\bbenchmark suites?\b", ()),
+    ("golden answer", ("ground truth", "gold label"), r"(?i)\bground truths?\b|\bgold labels?\b",
+     ()),
+    ("arm", ("treatment", "test condition"), r"(?i)\btreatments?\b|\btest conditions?\b", ()),
+    ("silent wrong answer", ("hallucination", "silent error"),
+     r"(?i)\bhallucinat(e|es|ed|ing|ion|ions)\b|\bsilent errors?\b", ()),
+    ("baseline", ("control group", "naive system"),
+     r"(?i)\bcontrol groups?\b|\bnaive systems?\b", ()),
+    ("adjudication", ("hand grading", "score override"),
+     r"(?i)\bhand grad(e|es|ed|ing)\b|\bscore overrides?\b", ()),
+    ("stable question", ("consistent question", "deterministic question"),
+     r"(?i)\b(consistent|deterministic) questions?\b", ()),
 )
 
 
@@ -104,8 +125,10 @@ def _reader_text(path: Path, *, docs_only: bool = False) -> list:
 
 
 def _reader_files() -> list:
+    # Part 4d adds the evaluation package: its code and its freeze log.
     patterns = ("README.md", "docs/*.md", "main.py", "config.py", "src/*.py",
-                "streamlit_app/*.py", "streamlit_app/*/*.py", "scripts/*.py", "sql/*.sql")
+                "streamlit_app/*.py", "streamlit_app/*/*.py", "scripts/*.py", "sql/*.sql",
+                "evaluation/*.py", "evaluation/*.md", "tests/fixtures/*.py")
     files = [p for pattern in patterns for p in sorted(ROOT.glob(pattern))]
     return [p for p in files if p != GLOSSARY]      # the glossary lists them on purpose
 
@@ -152,7 +175,8 @@ class TestGlossary:
     def test_the_glossary_names_every_agreed_term(self):
         rows = _rows()
         # Changed on purpose in 3e: seven terms of the question path, 41 then.
-        assert tuple(rows) == TERMS and len(TERMS) == 48
+        # Changed on purpose in 4d: seven terms of the evaluation, 48 then.
+        assert tuple(rows) == TERMS and len(TERMS) == 55
         for seed in ("batch", "break", "acknowledge", "promote", "plan", "Actual", "Budget",
                      "Forecast", "entity", "account", "period", "ledger"):
             assert seed in rows, seed
@@ -200,7 +224,11 @@ class TestGlossary:
                      "a trial balance", "the scenario", "a KPI", "key performance indicators",
                      "a user query", "a free-text query", "a rejection reason", "the commentary",
                      "a narrative", "a violation", "a red flag", "a trace id",
-                     "an audit entry", "an audit row", "re-execution", "a playback"):
+                     "an audit entry", "an audit row", "re-execution", "a playback",
+                     "the eval set", "a benchmark suite", "the ground truth", "a gold label",
+                     "a treatment", "the test conditions", "a hallucination", "a silent error",
+                     "the control group", "a naive system", "hand grading",
+                     "a score override", "a consistent question", "deterministic questions"):
             assert _retired(text), text
         for text in ("a batch", "the ledger extract", "an account", "the Budget",
                      "the Forecast", "an entity", "the period", "the presentation sign",
@@ -209,7 +237,10 @@ class TestGlossary:
                      "the ledger sign", "file metadata", "a release of the app", "the version",
                      "a metric", "a block labelled Scenario", "the question", "a refusal reason",
                      "the narration", "a flag", "the run id", "the audit record",
-                     "the audit line", "a replay", "the query", "the request id"):
+                     "the audit line", "a replay", "the query", "the request id",
+                     "the golden set", "a golden answer", "an arm", "a silent wrong answer",
+                     "the baseline", "an adjudication", "a stable question", "the control",
+                     "a test of the set"):
             assert not _retired(text), text
 
     def test_the_four_entries_the_reviewer_worded(self):

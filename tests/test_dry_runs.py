@@ -224,3 +224,33 @@ class TestBothRuns:
             else:
                 assert replayed.state == "same", (cell["question"], cell["repeat"])
         assert sum(states.values()) == 200
+
+    def test_the_report_regenerates_byte_for_byte(self, which, request, tmp_path):
+        # Part 4d: the report of each dry run, written twice from the same inputs.
+        from evaluation import __main__ as cli
+        path = request.getfixturevalue(which)[0]
+        one, two = tmp_path / "one.md", tmp_path / "two.md"
+        assert cli.main(["report", str(path), "--out", str(one)]) == 0
+        assert cli.main(["report", str(path), "--out", str(two)]) == 0
+        assert one.read_bytes() == two.read_bytes()
+        text = " ".join(one.read_text(encoding="utf-8").split())
+        for phrase in REPORTED[which]:
+            assert phrase in text, phrase
+
+
+REPORTED = {
+    # Review pass 2: a run with no narration arm says so in place of an empty table.
+    "run_a": ["No narration arm was run.", "Questions correct: 40 of 40 (91.2% to 100.0%).",
+              "Questions with a silent wrong answer: 0 of 40 (0.0% to 8.8%).",
+              "Questions correct: 36 of 36 (90.4% to 100.0%).",
+              "b = 0, and the other way on c = 0: the exact McNemar test gives p = 1. This is "
+              "not significant at the 5% level."],
+    "run_b": ["No narration arm was run.", "Questions correct: 38 of 40 (83.5% to 98.6%).",
+              "Questions with a silent wrong answer: 1 of 40 (0.4% to 12.9%).",
+              "Unstable questions: `G1-01`, `G1-05`.",
+              "Questions correct: 29 of 36 (65.0% to 90.2%).",
+              "Questions with a silent wrong answer: 6 of 36 (7.9% to 31.9%).",
+              "Unstable questions: `G3-03`.",
+              "b = 7, and the other way on c = 2: the exact McNemar test gives p = 0.18. This "
+              "is not significant at the 5% level."],
+}

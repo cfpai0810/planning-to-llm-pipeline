@@ -138,6 +138,8 @@ USAGE = """Usage: python main.py check <workbook> <ledger>
           template with its pair promoted as "Replay", and says whether the SQL
           and the result are the same. It reads no key and calls nothing.
 
+The evaluation harness: python -m evaluation run|report|verify (docs/evaluation.md).
+
 Phase 3: a question in words on the command line, with your own key. The
 model writes a specification and nothing else; Python validates, compiles
 and runs it, narrates the answer and records every question. The web pages

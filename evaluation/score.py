@@ -95,5 +95,8 @@ def scores(header: dict, cells: list, golden: dict, entries: list) -> dict:
         paired = stats.paired(governed, base)
     total = sum((prices.call_cost(c["model"], c["input_tokens"], c["output_tokens"])
                  for cell in cells for c in cell["calls"]), Decimal(0))
+    unclassified = [{"arm": c["arm"], "question": c["question"], "repeat": c["repeat"],
+                     "subject_sha256": c["subject_sha256"]} for c in cells
+                    if c["class"] in classify.CLASSES and class_of(c, entries) == "unclassified"]
     return {"arms": arms, "paired": paired, "cost_usd": _money(total),
-            "adjudications": list(entries)}
+            "adjudications": list(entries), "unclassified": unclassified}

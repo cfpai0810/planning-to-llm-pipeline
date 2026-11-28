@@ -57,6 +57,13 @@ a retired variant comes back. Each term below lists the variants it retires.
 | **run id** | The random id of one question: in its audit record, printed by `main.py ask`, and how `main.py replay` finds the record. | trace id, correlation id |
 | **audit record** | What one question leaves, refusals and failures included: a closed set of fields, written as one line of `audit.jsonl` (the audit line) with its own SHA-256. | audit entry, audit row |
 | **replay** | To ask a recorded specification again under the record's role, with no model call, and compare the outcome, the SQL hash and the result hash: same, different, not comparable or not replayable. | re-execution, playback |
+| **golden set** | The questions of `evaluation/golden.json`, in groups, each with what is expected: an answer with its golden rows, or a refusal with the codes that are correct. Written after the registry was final, and frozen with its SHA-256. | eval set, benchmark suite |
+| **golden answer** | What a golden question expects: its golden rows, computed without the warehouse and checked against the reference SQL and the governed path before the freeze; or, for a refusal question, the outcome codes accepted. | ground truth, gold label |
+| **arm** | One way of asking the golden set, a row of the arms table: the governed path, the baseline or narration, with its model, its effort and its repeats. | treatment, test condition |
+| **silent wrong answer** | Figures shown that are not the golden answer, a "no data" where the golden set has data, or an answer where a refusal was expected: wrong, and looking right. | hallucination, silent error |
+| **baseline** | The evaluation's comparison: the model writes the SQL itself from the star schema, behind the same guard and connection. It lives in `evaluation/` alone. | control group, naive system |
+| **adjudication** | A decision by hand on a cell's class, written to `evaluation/adjudication.jsonl` with its reason, who decided and the date, and never in the golden file. | hand grading, score override |
+| **stable question** | A question whose repeats in one arm all have the same class. | consistent question, deterministic question |
 
 ## Notes
 
@@ -79,3 +86,5 @@ a retired variant comes back. Each term below lists the variants it retires.
   approved by the reviewer on 28 November 2026. "Template" also
   names narration's template, Python's own sentences; where the warehouse is
   not meant, the docs say "the narration template".
+- The evaluation's terms (golden set to stable question) were added in part
+  4d, as proposals for the reviewer.

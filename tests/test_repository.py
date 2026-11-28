@@ -199,7 +199,9 @@ class TestDocs:
         readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
         assert "Phase 0" not in readme and "Phase 1, not yet usable" not in readme
         assert "Phase 2, not yet usable" not in readme and "No model is called yet" not in readme
-        assert ("**Phase 3: a question in words, on the command line, with your own key.** "
+        # Changed on purpose in 4d: the status line is the brief's, and an Evaluation section
+        # points to docs/evaluation.md.
+        assert ("**Phase 4: the evaluation harness is built; the live run is next.** "
                 "What exists: the sample workbook and its ledger extract, the extractor, the "
                 "spreadsheet controls, reconcile and promotion, the metric registry, the "
                 "governed layer that answers a structured question, and the question path: the "
@@ -208,6 +210,17 @@ class TestDocs:
                 "question. The web pages are still stubs.") in readme
         assert "python main.py check" in readme and "python main.py query" in readme
         assert "docs/registry.md" in readme and "docs/governed_layer.md" in readme
+        assert "**Phase 3:" not in readme
+        assert ("## Evaluation The evaluation harness, the package `evaluation/`, measures the "
+                "question path on a golden set of questions") in readme
+        assert "[docs/evaluation.md](docs/evaluation.md)" in readme
+        # Review pass 2: no figure is typed by hand: the section holds no number.
+        section = readme.split("## Evaluation ")[1].split("## What it will be")[0]
+        assert not re.search(r"\d", section)
+        glossary = (ROOT / "docs" / "glossary.md").read_text(encoding="utf-8")
+        (golden_set,) = [line for line in glossary.splitlines()
+                         if line.startswith("| **golden set** |")]
+        assert not re.search(r"\d|\b(six|forty)\b", golden_set.replace("SHA-256", ""))
 
     def test_the_readme_shows_ask_and_replay_with_no_key(self):
         # Part 3e: an ask example with a made-up question and no key, and a replay example.
