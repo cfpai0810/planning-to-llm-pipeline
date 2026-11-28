@@ -209,6 +209,20 @@ def template(tmp_path_factory):
     os.chmod(built.path, stat.S_IWRITE | stat.S_IREAD)
 
 
+@pytest.fixture(scope="session")
+def poisoned_template(tmp_path_factory):
+    """Part 4b: the poisoned pair's template, the sample workbook with one account label
+    replaced (tests/fixtures/poisoned.py), built once per session by the harness's own
+    function (evaluation.pairs) from that workbook and the committed clean workbook and
+    ledger; read-only on disk, its write bit given back at the end."""
+    import stat
+
+    from evaluation import pairs
+    built, _ = pairs.poisoned_template(tmp_path_factory.mktemp("poisoned"))
+    yield built
+    os.chmod(built.path, stat.S_IWRITE | stat.S_IREAD)
+
+
 @pytest.fixture
 def warehouse_copy(built_warehouse, tmp_path):
     """A copy of the session warehouse's file in this test's folder, free to write to."""
