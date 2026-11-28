@@ -117,8 +117,8 @@ MORE_ROWS, MONTHS_ASKED, MONTHS_HELD, MORE_GAPS = ("rows not shown", "months ask
 COUNTS = (MORE_ROWS, MONTHS_ASKED, MONTHS_HELD, MORE_GAPS)
 CAUSE = "The plan holds no causes, so this shows what moved and by how much, not why."
 TRUNCATED = "More rows were found than the question's limit, and those were left out."
-NOTICE_WITHHELD = ("The model's wording was not shown because it did not match the computed "
-                   "figures.")
+NOTICE_WITHHELD = ("The model's wording was not shown because it did not pass the checks "
+                   "against the computed figures.")
 NOTICE_UNAVAILABLE = "Model wording was not available."
 # The longest model wording the checks are asked to read, in characters as received (F-e).
 MAX_MODEL_TEXT = 4000
@@ -460,15 +460,21 @@ class Narrated:
 
 
 def narrate(client, answer, registry, members, role, *, mode: str,
-            asks_for_a_cause: bool) -> Narrated:
+            asks_for_a_cause: bool, system: str = SYSTEM, model: Optional[str] = None,
+            effort: Optional[str] = None) -> Narrated:
     """The answer narrated by the template, or by the model inside the checks: at most one
-    call. See the module's notes."""
+    call. See the module's notes. system, model and effort are the narration call's, for the
+    evaluation harness (part 4a); ask passes none of them, so the product's call is
+    unchanged."""
+    model_call.chosen(model, effort)               # a wrong model or effort raises, first
+    choice = {k: v for k, v in (("model", model), ("effort", effort)) if v is not None}
     shown_template = template(answer, registry, members, role,
                               asks_for_a_cause=asks_for_a_cause)
     if mode == "template":
         return Narrated(mode, "template", shown_template)
-    call = model_call.call_model(client, system=SYSTEM,
-                                 user=narration_input(answer, registry, members, role))
+    call = model_call.call_model(client, system=system,
+                                 user=narration_input(answer, registry, members, role),
+                                 **choice)
     failure = call.code
     if failure is None and _not_read(call):
         failure = errors.UNREADABLE_REPLY      # see _not_read: the checks are not called

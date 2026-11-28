@@ -32,6 +32,14 @@ reply stopped early) and the request id the SDK read from the reply's
 request-id header (None when absent); audit_record() carries them, with the
 SDK's version.
 
+Part 4a (the reviewer's Phase 4 brief, 3, 4a). A call may name its model and
+its effort: the model MODEL or COMPARISON_MODEL, the effort one of EFFORTS
+(low, medium or high). None for either is config.py's: MODEL, and the
+model's own effort (configured_effort). Anything else raises ValueError, a
+fault in the caller's code, before anything is sent; chosen() is that rule,
+for a caller to apply before it starts. The request and the record carry
+what was sent.
+
 This module makes one request per call and has no retry loop. The client is
 injected (built per session from the visitor's own key in the web app), so
 the tests use a fake one and no test reaches the network.
@@ -49,7 +57,7 @@ from config import COMPARISON_EFFORT, COMPARISON_MODEL, EFFORT, MAX_TOKENS, MODE
 from src import errors
 
 SAMPLING = ("temperature", "top_p", "top_k")
-EFFORTS = ("low", "medium", "high", "xhigh", "max")
+EFFORTS = ("low", "medium", "high")
 # The stop reasons with a code of their own; any other but end_turn is unreadable_reply.
 STOPPED = {"refusal": errors.MODEL_REFUSED, "max_tokens": errors.REPLY_CUT_OFF}
 
@@ -124,6 +132,15 @@ def _refuse(extra: dict, system: Any, user: Any, model: str, effort: Optional[st
         raise ValueError(f"effort is one of {', '.join(EFFORTS)}")
     if configured_effort(model) is None:
         raise ValueError("COMPARISON_EFFORT is None in config.py: this model is sent no effort")
+
+
+def chosen(model: Optional[str] = None, effort: Optional[str] = None) -> tuple:
+    """(the model, the effort) a call is sent with: config.py's for None, the model's own
+    effort when only the model is named. A model other than MODEL or COMPARISON_MODEL, or an
+    effort outside EFFORTS, raises ValueError, a fault in the caller's code."""
+    model = MODEL if model is None else model
+    _refuse({}, "", "", model, effort)
+    return model, configured_effort(model) if effort is None else effort
 
 
 def _parsed(text: str) -> Optional[dict]:

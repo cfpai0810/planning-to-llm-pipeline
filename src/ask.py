@@ -97,6 +97,8 @@ from src.session import SessionError
 
 __all__ = ["MAX_QUESTION", "NARRATIONS", "RECORDED", "RECORD_FIELDS", "Asked", "ask",
            "checked_question"]
+# Part 4a: ask(..., model=None, effort=None) names the specification call's model and effort
+# for the evaluation harness; None is config.py's, so the product's requests are unchanged.
 
 MAX_QUESTION = 500
 NARRATIONS = ("template", "model")
@@ -170,11 +172,15 @@ def _call_entry(call: model_call.CallResult, purpose: str) -> dict:
     return entry
 
 
-def ask(client, session, role, question, *, audit, narrate: str = "template") -> Asked:
+def ask(client, session, role, question, *, audit, narrate: str = "template",
+        model: Optional[str] = None, effort: Optional[str] = None) -> Asked:
     """One question in words, answered under the role, recorded, and never raised for what a
-    visitor or the model can cause. See the module's notes."""
+    visitor or the model can cause. See the module's notes. model and effort name the
+    specification call's (model_call.chosen); None is config.py's."""
     if narrate not in NARRATIONS:
         raise ValueError(f"narrate is one of {', '.join(NARRATIONS)}")
+    model_call.chosen(model, effort)               # a wrong model or effort raises, first
+    choice = {k: v for k, v in (("model", model), ("effort", effort)) if v is not None}
     sent = checked_question(question)                                   # step 1
     role = roles.checked(role)                                          # step 2
     run_id = uuid.uuid4().hex
@@ -199,7 +205,8 @@ def ask(client, session, role, question, *, audit, narrate: str = "template") ->
     elif ended:
         result = outcomes.SESSION_ENDED
     else:
-        result, failure, narrated = _asked(client, session, role, sent, record, narrate)
+        result, failure, narrated = _asked(client, session, role, sent, record, narrate,
+                                           choice)
     _finish(record, result, failure)
     try:                                                                # step 8
         audit.write(record)
@@ -211,7 +218,7 @@ def ask(client, session, role, question, *, audit, narrate: str = "template") ->
                  failure=failure)
 
 
-def _asked(client, session, role, sent: str, record: dict, narrate: str):
+def _asked(client, session, role, sent: str, record: dict, narrate: str, choice: dict):
     """Steps 3 to 7: (the result, the failure code, the narration or None), with what they
     found put in the record."""
     try:
@@ -225,7 +232,7 @@ def _asked(client, session, role, sent: str, record: dict, narrate: str):
     made = prompt.build(loaded, members, dims.versions, sent)           # step 4
     record["prompt"] = made.hashes()
     call = model_call.call_model(client, system=made.system, user=sent,  # step 5
-                                 schema=made.schema)
+                                 schema=made.schema, **choice)
     record["calls"].append(_call_entry(call, "specification"))
     record["model_text_raw"] = call.raw_text
     if not call.ok:

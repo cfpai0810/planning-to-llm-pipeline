@@ -68,8 +68,14 @@ class TestTheFakesRules:
             _create(client, max_tokens=tokens)
 
     def test_a_model_other_than_the_one_allowed_fails(self):
+        # Changed on purpose in 4a: by default the fake takes either model of config.py, and a
+        # test that names one model still has every other refused.
+        assert (_create(fakes.FakeClient(), model=config.COMPARISON_MODEL).model
+                == config.COMPARISON_MODEL)
         with pytest.raises(fakes.FakeClientRefused, match="model"):
-            _create(fakes.FakeClient(), model=config.COMPARISON_MODEL)
+            _create(fakes.FakeClient(), model="another-model")
+        with pytest.raises(fakes.FakeClientRefused, match="model"):
+            _create(fakes.FakeClient(model=config.MODEL), model=config.COMPARISON_MODEL)
         with pytest.raises(fakes.FakeClientRefused, match="model"):
             _create(fakes.FakeClient(model=config.COMPARISON_MODEL))
         assert _create(fakes.FakeClient(model=config.COMPARISON_MODEL),

@@ -75,7 +75,7 @@ a retired variant comes back. Each term below lists the variants it retires.
 - The governed layer's terms (metric to provenance) were added in part 2e and
   approved by the reviewer on 11 November (D4), with the guard's entry
   reworded.
-- The question path's terms (question to replay) were added in part 3e, as
-  proposals for the reviewer to approve at the final review. "Template" also
+- The question path's terms (question to replay) were added in part 3e, and
+  approved by the reviewer on 28 November 2026. "Template" also
   names narration's template, Python's own sentences; where the warehouse is
   not meant, the docs say "the narration template".

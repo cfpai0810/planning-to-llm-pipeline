@@ -144,8 +144,8 @@ its figure's name, and the causal words ("because", "due to" and the rest),
 since the plan holds no causes. The direction check is a vocabulary check: it
 reads the words on its list and judges nothing else. A flag withholds the
 text: the template is
-shown with "The model's wording was not shown because it did not match the
-computed figures." A failed narration call, or a reply that is not read,
+shown with "The model's wording was not shown because it did not pass the
+checks against the computed figures." A failed narration call, or a reply that is not read,
 shows the template with "Model wording was not available." A reply is not
 read, in this order, when it holds more than one text block, is white space
 alone, is longer than 4,000 characters, or holds a control, format or

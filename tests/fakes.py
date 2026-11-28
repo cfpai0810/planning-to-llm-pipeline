@@ -4,8 +4,9 @@ FakeClient is the recording fake (the reviewer's Phase 3 brief, section 8). It s
 replies in order, each with its stop reason, usage and request id, and it fails the call itself
 when a request carries anything the project never sends: a key outside REQUEST_KEYS, an
 output_config key outside OUTPUT_CONFIG_KEYS, a max_tokens other than config.MAX_TOKENS, or a
-model other than the one it allows (config.MODEL unless the test names another). Every test
-that uses it is therefore also the test that no sampling parameter is sent.
+model other than the ones it allows (config.MODEL or config.COMPARISON_MODEL, or the one model
+a test names), or an effort other than low, medium or high (part 4a). Every test that uses it
+is therefore also the test that no sampling parameter is sent.
 
 StandInAPI is a local stand-in for the API on loopback, for the real SDK. It answers with one
 status and body, or with a list of them served in order (the last repeated), and sends a
@@ -74,8 +75,13 @@ class Reply:
     served_by: Optional[str] = None
 
 
-def request_problems(request: dict, model: str) -> list:
-    """What a request holds that the project never sends; [] for a good one."""
+EFFORTS = ("low", "medium", "high")
+
+
+def request_problems(request: dict, model) -> list:
+    """What a request holds that the project never sends; [] for a good one. model is the one
+    model allowed, or a tuple of the models allowed."""
+    models = (model,) if isinstance(model, str) else tuple(model)
     problems = [f"the key {key} is not sent" for key in request if key not in REQUEST_KEYS]
     output_config = request.get("output_config", {})
     if not isinstance(output_config, dict):
@@ -85,8 +91,11 @@ def request_problems(request: dict, model: str) -> list:
                      if key not in OUTPUT_CONFIG_KEYS]
     if request.get("max_tokens") != config.MAX_TOKENS:
         problems.append(f"max_tokens is {request.get('max_tokens')!r}, not config.MAX_TOKENS")
-    if request.get("model") != model:
-        problems.append(f"the model is {request.get('model')!r}, not the one this fake allows")
+    if request.get("model") not in models:
+        problems.append(f"the model is {request.get('model')!r}, not one this fake allows")
+    if isinstance(output_config, dict) and "effort" in output_config and \
+            output_config["effort"] not in EFFORTS:
+        problems.append(f"the effort {output_config['effort']!r} is not sent")
     return problems
 
 
@@ -112,9 +121,11 @@ class FakeClient:
 
     def __init__(self, reply: Optional[str] = "Ready.", error: Optional[BaseException] = None,
                  api_key: Optional[str] = None, *, replies: Optional[list] = None,
-                 model: str = config.MODEL, on_create: Optional[Callable] = None):
+                 model: Optional[str] = None, on_create: Optional[Callable] = None):
         self.reply, self.error, self.api_key = reply, error, api_key
-        self.model, self.on_create = model, on_create
+        # Part 4a: either model unless a test names the one it expects.
+        self.model = (config.MODEL, config.COMPARISON_MODEL) if model is None else model
+        self.on_create = on_create
         self._script = None if replies is None else list(replies)
         self.calls: list[dict] = []
         self.refused: list[list] = []
