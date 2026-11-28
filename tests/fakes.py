@@ -116,16 +116,20 @@ class FakeClient:
     them (request_problems; any problem fails the call with FakeClientRefused), runs on_create
     if given, then answers: with the next of `replies` (a Reply, or an exception to raise) when
     a script is given, and fails the call when the script has run out; otherwise it raises
-    `error`, or returns `reply` as text (no text block at all when reply is None).
+    `error`, or returns `reply` as text (no text block at all when reply is None). Part 4c:
+    given `respond`, a function of the request, it answers each request with what that returns
+    (a Reply, or an exception to raise), so one fake serves the governed path, the baseline
+    and narration at once, each by what it was asked.
     """
 
     def __init__(self, reply: Optional[str] = "Ready.", error: Optional[BaseException] = None,
                  api_key: Optional[str] = None, *, replies: Optional[list] = None,
-                 model: Optional[str] = None, on_create: Optional[Callable] = None):
+                 model: Optional[str] = None, on_create: Optional[Callable] = None,
+                 respond: Optional[Callable] = None):
         self.reply, self.error, self.api_key = reply, error, api_key
         # Part 4a: either model unless a test names the one it expects.
         self.model = (config.MODEL, config.COMPARISON_MODEL) if model is None else model
-        self.on_create = on_create
+        self.on_create, self.respond = on_create, respond
         self._script = None if replies is None else list(replies)
         self.calls: list[dict] = []
         self.refused: list[list] = []
@@ -139,6 +143,11 @@ class FakeClient:
             raise FakeClientRefused("; ".join(problems))
         if self.on_create is not None:
             self.on_create(kwargs)
+        if self.respond is not None:
+            answer = self.respond(kwargs)
+            if isinstance(answer, BaseException):
+                raise answer
+            return _response(answer, kwargs)
         if self._script is None:
             if self.error is not None:
                 raise self.error

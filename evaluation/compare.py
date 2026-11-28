@@ -23,12 +23,13 @@ Every function here is pure: no file, no session, no clock.
 from __future__ import annotations
 
 from collections import Counter
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Optional
 
 PLACES = {"EUR": Decimal("1"), "%": Decimal("0.1"), "pp": Decimal("0.1"),
           "EUR per unit": Decimal("0.01")}
 FIGURES = ("value", "comparator", "variance")
+PRECISION = 60      # digits: a figure of the money type (38 digits) is rounded exactly
 MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
           "september", "october", "november", "december")
 
@@ -54,12 +55,16 @@ def figure(value, unit: str) -> Optional[str]:
         return None
     if not number.is_finite():
         return None
-    if unit == "%":
-        number = number * 100
-    if unit in PLACES:
-        number = number.quantize(PLACES[unit], rounding=ROUND_HALF_UP)
-        return format(number, "f")
-    return format(number.normalize(), "f")
+    with localcontext() as exact:
+        exact.prec = PRECISION
+        if unit == "%":
+            number = number * 100
+        if unit not in PLACES:
+            return format(number.normalize(), "f")
+        try:
+            return format(number.quantize(PLACES[unit], rounding=ROUND_HALF_UP), "f")
+        except InvalidOperation:          # more digits than PRECISION: no figure of the set
+            return None
 
 
 def is_number(value) -> bool:
