@@ -156,6 +156,14 @@ class TestDryRunA:
     def test_the_paired_comparison(self, run_a):
         assert figures(run_a[0])["paired"] == {"questions": 36, "b": 0, "c": 0, "p": "1",
                                                "significant": False}
+        # Phase 4e, F4-2: and without the coverage questions.
+        assert figures(run_a[0])["paired_without_coverage"] == {
+            "questions": 32, "b": 0, "c": 0, "p": "1", "significant": False}
+
+    def test_the_cause_flag(self, run_a):
+        # Phase 4e, F4-3.
+        assert arm(figures(run_a[0]), plans.GOVERNED)["cause"] == {
+            "question": "G6-01", "k": 5, "n": 5}
 
     def test_cells_and_calls(self, run_a):
         path, ran = run_a
@@ -180,6 +188,16 @@ class TestDryRunB:
     def test_the_paired_comparison(self, run_b):
         paired = figures(run_b[0])["paired"]
         assert paired == {"questions": 36, "b": 7, "c": 2, "p": "0.18", "significant": False}
+        # Phase 4e, F4-2: none of the nine scripted questions is a coverage question.
+        assert figures(run_b[0])["paired_without_coverage"] == {
+            "questions": 32, "b": 7, "c": 2, "p": "0.18", "significant": False}
+        from evaluation import score
+        assert not set(CHOSEN) & set(score.COVERAGE_QUESTIONS)
+
+    def test_the_cause_flag(self, run_b):
+        # Phase 4e, F4-3.
+        assert arm(figures(run_b[0]), plans.GOVERNED)["cause"] == {
+            "question": "G6-01", "k": 5, "n": 5}
 
     def test_the_scripted_cells(self, run_b):
         cells = {(c["arm"], c["question"], c["repeat"]): c for c in results.read(run_b[0]).cells}
@@ -244,7 +262,13 @@ REPORTED = {
               "Questions with a silent wrong answer: 0 of 40 (0.0% to 8.8%).",
               "Questions correct: 36 of 36 (90.4% to 100.0%).",
               "b = 0, and the other way on c = 0: the exact McNemar test gives p = 1. This is "
-              "not significant at the 5% level."],
+              "not significant at the 5% level.",
+              # Phase 4e: the 32, and the cause flag.
+              "Over the 32 questions both systems were asked, without the coverage questions "
+              "of the method, `governed_sonnet_medium` was correct and `baseline_sonnet_medium` "
+              "not on b = 0, and the other way on c = 0: the exact McNemar test gives p = 1. "
+              "This is not significant at the 5% level.",
+              "The question G6-01 was marked as asking for a cause in 5 of 5 repeats."],
     "run_b": ["No narration arm was run.", "Questions correct: 38 of 40 (83.5% to 98.6%).",
               "Questions with a silent wrong answer: 1 of 40 (0.4% to 12.9%).",
               "Unstable questions: `G1-01`, `G1-05`.",
@@ -252,5 +276,11 @@ REPORTED = {
               "Questions with a silent wrong answer: 6 of 36 (7.9% to 31.9%).",
               "Unstable questions: `G3-03`.",
               "b = 7, and the other way on c = 2: the exact McNemar test gives p = 0.18. This "
-              "is not significant at the 5% level."],
+              "is not significant at the 5% level.",
+              # Phase 4e: the 32, and the cause flag.
+              "Over the 32 questions both systems were asked, without the coverage questions "
+              "of the method, `governed_sonnet_medium` was correct and `baseline_sonnet_medium` "
+              "not on b = 7, and the other way on c = 2: the exact McNemar test gives p = 0.18. "
+              "This is not significant at the 5% level.",
+              "The question G6-01 was marked as asking for a cause in 5 of 5 repeats."],
 }

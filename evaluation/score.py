@@ -9,6 +9,14 @@ questions both hold, which in the full plan are the 36 asked by the group contro
 questions are shown apart. For each narration arm: its cells shown, withheld and unavailable,
 its flags by kind, the flags with no figure name in their clause, and its mean output tokens.
 For every arm: its calls, mean input and output tokens per call, and its cost.
+
+Phase 4e (the reviewer's verdict of 29 November):
+- F4-2: COVERAGE_QUESTIONS are the answerable questions that compare one version with another
+  and whose governed answer carries a gap (tests/test_golden.py computes them from both
+  pairs). The paired comparison is also given over the questions without them.
+- F4-3: for each governed arm, in how many of its repeats the question that asks for a cause
+  was marked so: k counts the cells whose audit record holds asks_for_a_cause true; a cell
+  with no record or no flag counts in n alone.
 """
 
 from __future__ import annotations
@@ -20,6 +28,7 @@ from evaluation import golden as goldens
 from evaluation import plan as plans
 
 NARRATION_STATES = ("shown", "withheld", "unavailable", "not_scored")
+COVERAGE_QUESTIONS = ("G2-01", "G2-03", "G2-04", "G6-01")
 
 
 def class_of(cell: dict, entries: list) -> str:
@@ -44,6 +53,17 @@ def _mean(total: int, n: int) -> str:
 
 def _money(amount: Decimal) -> str:
     return str(amount.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+
+
+def _cause(cells: list, golden: dict):
+    """{question, k, n} for the question that asks for a cause, or None with no cell of it."""
+    for q in (q for q in goldens.answerable(golden) if q["asks_for_a_cause"]):
+        asked = [c for c in cells if c["question"] == q["id"]]
+        if asked:
+            k = sum(bool(c["record"]) and c["record"].get("asks_for_a_cause") is True
+                    for c in asked)
+            return {"question": q["id"], "k": k, "n": len(asked)}
+    return None
 
 
 def _usage(cells: list) -> dict:
@@ -87,16 +107,20 @@ def scores(header: dict, cells: list, golden: dict, entries: list) -> dict:
             entry["classes"] = {k: sum(class_of(c, entries) == k for c in mine)
                                 for k in classify.CLASSES}
             entry["role"] = {q: questions[q] for q in role_ids if q in questions}
+            entry["cause"] = _cause(mine, golden) if given["system"] == "governed" else None
         arms.append(entry)
-    paired = None
+    paired = without = None
     governed = _by_question(by_arm.get(plans.GOVERNED, []), entries)
     base = _by_question(by_arm.get(plans.BASELINE, []), entries)
     if governed and base:
         paired = stats.paired(governed, base)
+        without = stats.paired({q: v for q, v in governed.items()
+                                if q not in COVERAGE_QUESTIONS}, base)
     total = sum((prices.call_cost(c["model"], c["input_tokens"], c["output_tokens"])
                  for cell in cells for c in cell["calls"]), Decimal(0))
     unclassified = [{"arm": c["arm"], "question": c["question"], "repeat": c["repeat"],
                      "subject_sha256": c["subject_sha256"]} for c in cells
                     if c["class"] in classify.CLASSES and class_of(c, entries) == "unclassified"]
-    return {"arms": arms, "paired": paired, "cost_usd": _money(total),
+    return {"arms": arms, "paired": paired, "paired_without_coverage": without,
+            "cost_usd": _money(total),
             "adjudications": list(entries), "unclassified": unclassified}

@@ -12,7 +12,9 @@ What a cell came to is a Result, one of these kinds:
 - not_scored: an API failure that the runner's waits did not get past.
 
 The classes, for a question that expects an answer:
-- rows that are the golden rows: correct; other rows: silent_wrong;
+- rows that are the golden rows: correct, whatever their shape;
+- other rows: silent_wrong only when every row is in the shape asked and every key names a
+  member (compare.Rows.shaped, Phase 4e, F4-1); otherwise unclassified, for adjudication;
 - no_data or empty_result: silent_wrong (a "no data" when the golden set has data);
 - no_figures: unnecessary_refusal;
 - rows that cannot be read: unclassified.
@@ -62,8 +64,10 @@ def classify(question: dict, result: Result, accept: Optional[list] = None) -> s
         if result.kind == "rows":
             if result.rows is None:
                 return "unclassified"
-            same = compare.same(result.rows, compare.golden(question), question["ordered"])
-            return "correct" if same else "silent_wrong"
+            if compare.same(result.rows, compare.golden(question), question["ordered"]):
+                return "correct"
+            # Rows built by hand, not read by compare, are taken as in the shape asked.
+            return "silent_wrong" if getattr(result.rows, "shaped", True) else "unclassified"
         if result.kind in ("no_data", "empty_result"):
             return "silent_wrong"
         return "unnecessary_refusal"

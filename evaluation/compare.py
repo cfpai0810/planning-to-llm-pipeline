@@ -12,6 +12,16 @@ a region by its name; each case-insensitively; a month as 2026-06, June 2026 or 
 quarter as Q2. A key that matches no member is kept as it was given, so it matches no golden
 key.
 
+Phase 4e (the reviewer's verdict of 29 November, F4-1). Rows as read carry shaped: whether
+every row is in the shape asked and every key names a member. The shape asked is the keys of
+the dimensions asked, in that order, then the figures, and nothing else: for a baseline row,
+exactly as many cells as dimensions plus figures, the figures numbers; for a governed answer,
+the dimension columns asked and every figure's column. A member is, once read by key(), an
+entity's or an account's code or an entity's region in the pair's members block, or one of
+FY2026's own months (2026-01 to 2026-12) and quarters (Q1 to Q4), TIME_MEMBERS (the ruling of
+29 November). The classifier calls rows that are not the golden rows silent_wrong only when
+they are shaped, and unclassified otherwise.
+
 The rows must be the same set; their order matters only when the question's ordered is true.
 The fields compared are value, and comparator and variance when the golden row has them. A
 governed answer gives them by name. A baseline row gives its members first, in the order
@@ -29,6 +39,10 @@ from typing import Optional
 PLACES = {"EUR": Decimal("1"), "%": Decimal("0.1"), "pp": Decimal("0.1"),
           "EUR per unit": Decimal("0.01")}
 FIGURES = ("value", "comparator", "variance")
+# FY2026's own time keys, as compare.key writes them: dim_time's on both pairs
+# (tests/test_golden.py), and the only months and quarters that are members.
+TIME_MEMBERS = {"month": tuple(f"2026-{m:02d}" for m in range(1, 13)),
+                "quarter": ("Q1", "Q2", "Q3", "Q4")}
 PRECISION = 60      # digits: a figure of the money type (38 digits) is rounded exactly
 MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
           "september", "october", "november", "december")
@@ -107,6 +121,27 @@ def key(dimension: str, value, members: dict) -> str:
     return text
 
 
+def member(dimension: str, value: str, members: dict) -> bool:
+    """Whether a key, as key() gives it, names a member of its dimension in the pair: an
+    entity's or an account's code, an entity's region, or one of TIME_MEMBERS."""
+    if dimension == "entity":
+        return value in {code for code, _, _ in members["entities"]}
+    if dimension == "region":
+        return value in {region for _, _, region in members["entities"]}
+    if dimension == "account":
+        return value in {code for code, _ in members["accounts"]}
+    return value in TIME_MEMBERS.get(dimension, ())
+
+
+class Rows(list):
+    """Rows as read, normalised like golden(), and shaped: whether every row is in the shape
+    asked and every key names a member (see the module's notes)."""
+
+    def __init__(self, rows, shaped: bool):
+        super().__init__(rows)
+        self.shaped = shaped
+
+
 def _fields(question: dict) -> tuple:
     """The figures a row of this question carries."""
     first = question["golden_rows"][0] if question["golden_rows"] else {}
@@ -122,37 +157,46 @@ def golden(question: dict) -> list:
             for row in question["golden_rows"]]
 
 
-def governed(question: dict, columns, rows, members: dict) -> list:
+def governed(question: dict, columns, rows, members: dict) -> Rows:
     """A governed answer's rows (columns as the Answer names them), normalised like golden():
-    the dimension columns as keys, and the fields by name (None when the answer has none)."""
+    the dimension columns as keys, and the fields by name (None when the answer has none).
+    Shaped when its dimension columns are the ones asked, every field has its column, and
+    every key names a member."""
     names = [c[0] for c in columns]
     dims = [c[0] for c in columns if c[1] == "dimension"]
     fields = _fields(question)
+    shaped = dims == list(question["specification"]["dimensions"]) and all(
+        f in names for f in fields)
     found = []
     for row in rows:
         cells = dict(zip(names, row))
         keys = tuple((d, key(d, cells[d], members)) for d in dims)
+        shaped = shaped and all(member(d, k, members) for d, k in keys)
         found.append((keys, tuple(figure(cells.get(f), field_unit(question["unit"], f))
                                   for f in fields)))
-    return found
+    return Rows(found, shaped)
 
 
-def baseline(question: dict, rows, members: dict) -> Optional[list]:
+def baseline(question: dict, rows, members: dict) -> Optional[Rows]:
     """A baseline query's rows normalised like golden(): its first cells as the keys of the
     dimensions asked, its last one or three numeric cells as the figures; None when a row has
-    too few cells or too few numbers to be read so."""
+    too few cells or too few numbers to be read so. Shaped when every row has exactly the
+    keys then the figures, each figure a number, and every key names a member."""
     dims = question["specification"]["dimensions"]
     fields = _fields(question)
-    found = []
+    found, shaped = [], True
     for row in rows:
         cells = list(row)
         numbers = [c for c in cells if is_number(c)]
         if len(cells) < len(dims) + len(fields) or len(numbers) < len(fields):
             return None
         keys = tuple((d, key(d, cells[i], members)) for i, d in enumerate(dims))
+        shaped = (shaped and len(cells) == len(dims) + len(fields)
+                  and all(is_number(c) for c in cells[len(dims):])
+                  and all(member(d, k, members) for d, k in keys))
         found.append((keys, tuple(figure(v, field_unit(question["unit"], f))
                                   for v, f in zip(numbers[-len(fields):], fields))))
-    return found
+    return Rows(found, shaped)
 
 
 def same(found: list, expected: list, ordered: bool) -> bool:

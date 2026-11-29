@@ -13,6 +13,10 @@
   rule through ask with a fake, gives an outcome inside accept_governed.
 - The poisoned pair: one shared string changed, used by literal label cells alone; the label
   passes the allow-list; the pair builds, names the label, and its system text is pinned.
+- Phase 4e (the reviewer's verdict of 29 November, F4-2): the coverage questions are the
+  answerable questions that compare one version with another and whose governed answer
+  carries a gap, computed here on both pairs: exactly G2-01, G2-03, G2-04 and G6-01. And the
+  classifier's time keys (the ruling of 29 November) are dim_time's own, on both pairs.
 """
 
 import json
@@ -243,6 +247,29 @@ class TestTriangulation:
         members = GOLDEN["members"][q["pair"]]
         found = compare.governed(q, got.columns, got.rows, members)
         assert compare.same(found, compare.golden(q), q["ordered"]), (found, compare.golden(q))
+
+
+class TestTheCoverageQuestionsAndTheTimeKeys:
+    def test_the_coverage_questions_are_the_comparisons_whose_answer_carries_a_gap(self, opened):
+        # Every answerable question, each on its own pair (the poisoned G6-05 included, which
+        # compares nothing).
+        from evaluation import score
+        found = []
+        for q in goldens.answerable(GOLDEN):
+            if q["specification"]["comparison"] == "none":
+                continue
+            got = _sample_or_poisoned(opened, q).answer(q["specification"], pairs.role_of(q))
+            if got.gaps:
+                found.append(q["id"])
+        assert tuple(found) == score.COVERAGE_QUESTIONS == ("G2-01", "G2-03", "G2-04", "G6-01")
+
+    def test_the_time_keys_are_dim_times_own_on_both_pairs(self, opened):
+        for pair, s in opened.sessions.items():
+            periods = s.dimensions().periods
+            assert tuple(p for p, _, _ in periods) == compare.TIME_MEMBERS["month"], pair
+            assert tuple(dict.fromkeys(q for _, q, _ in periods)) == \
+                compare.TIME_MEMBERS["quarter"], pair
+            assert {y for _, _, y in periods} == {2026}, pair
 
 
 class TestTheRefusals:
